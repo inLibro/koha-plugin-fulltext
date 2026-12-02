@@ -1,0 +1,55 @@
+{
+  "/excerpts": {
+    "get": {
+      "x-mojo-to": "FullText::Controller#excerpts",
+      "operationId": "FullTextExcerpts",
+      "tags": ["fulltext"],
+      "summary": "Extraits du texte intégral des notices pour une recherche",
+      "produces": ["application/json"],
+      "parameters": [
+        {
+          "name": "q",
+          "in": "query",
+          "description": "Termes de la recherche",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "biblionumber",
+          "in": "query",
+          "description": "Notices affichées (répéter le paramètre)",
+          "required": false,
+          "type": "array",
+          "items": { "type": "integer" },
+          "collectionFormat": "multi"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Extraits par biblionumber; les termes trouvés sont entourés des caractères U+0002 et U+0003",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "excerpts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "500": {
+          "description": "Erreur interne",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "error": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

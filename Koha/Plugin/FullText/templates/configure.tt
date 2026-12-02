@@ -1,0 +1,120 @@
+[% USE raw %]
+[% PROCESS "${PLUGIN_DIR}/templates/i18n.inc" %]
+[% INCLUDE 'doc-head-open.inc' %]
+<title>[% T.title | html %] &rsaquo; [% T.configuration | html %] &rsaquo; Koha</title>
+[% INCLUDE 'doc-head-close.inc' %]
+</head>
+<body id="plugin_fulltext_configure" class="plugin">
+[% INCLUDE 'header.inc' %]
+
+<nav id="breadcrumbs" aria-label="Breadcrumb" class="breadcrumbs">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/cgi-bin/koha/mainpage.pl">[% T.home | html %]</a></li>
+        <li class="breadcrumb-item"><a href="/cgi-bin/koha/plugins/plugins-home.pl">[% T.plugins | html %]</a></li>
+        <li class="breadcrumb-item"><a href="#" aria-current="page">[% T.title | html %] &rsaquo; [% T.configuration | html %]</a></li>
+    </ol>
+</nav>
+
+<div class="main container-fluid">
+    <h1>[% T.title | html %] &rsaquo; [% T.configuration | html %]</h1>
+
+    [% FOREACH m IN messages %]
+        <div class="alert [% IF m.type == 'alert' %]alert-warning[% ELSE %]alert-info[% END %]">
+            [% IF m.code == 'saved' %]
+                [% T.saved | html %]
+            [% ELSIF m.code == 'es_error' %]
+                [% T.es_error | html %]
+                [% m.detail | html %]
+            [% END %]
+        </div>
+    [% END %]
+
+    [% PROCESS "${PLUGIN_DIR}/templates/status.inc" %]
+
+    <form method="post">
+        [% INCLUDE 'csrf-token.inc' %]
+        <input type="hidden" name="class" value="[% CLASS | html %]" />
+        <input type="hidden" name="method" value="[% METHOD | html %]" />
+        <input type="hidden" name="op" value="cud-save" />
+
+        <fieldset class="rows">
+            <legend>[% T.extraction | html %]</legend>
+            <ol>
+                <li>
+                    <label for="extraction_method">[% T.extraction_method | html %] :</label>
+                    <select name="extraction_method" id="extraction_method">
+                        [% FOREACH m IN [ 'auto', 'elasticsearch', 'local' ] %]
+                            [% SET key = 'method_' _ (m == 'elasticsearch' ? 'es' : m) %]
+                            <option value="[% m | html %]" [% IF conf.extraction_method == m %]selected="selected"[% END %]>[% T.$key | html %]</option>
+                        [% END %]
+                    </select>
+                </li>
+                <li>
+                    <label for="max_chars">[% T.max_chars | html %] :</label>
+                    <input type="number" min="1000" name="max_chars" id="max_chars" value="[% conf.max_chars | html %]" />
+                </li>
+                <li>
+                    <label for="max_file_mb">[% T.max_file_mb | html %] :</label>
+                    <input type="number" min="1" name="max_file_mb" id="max_file_mb" value="[% conf.max_file_mb | html %]" />
+                </li>
+                <li>
+                    <label for="timeout">[% T.timeout | html %] :</label>
+                    <input type="number" min="1" name="timeout" id="timeout" value="[% conf.timeout | html %]" />
+                </li>
+                <li>
+                    <label for="url_tag">[% T.url_field | html %] :</label>
+                    <input type="text" size="3" maxlength="3" pattern="[0-9]{3}" name="url_tag" id="url_tag" value="[% conf.url_tag | html %]" />
+                    $ <input type="text" size="1" maxlength="1" pattern="[0-9a-zA-Z]" name="url_subfield" value="[% conf.url_subfield | html %]" />
+                </li>
+            </ol>
+        </fieldset>
+
+        <fieldset class="rows">
+            <legend>[% T.nightly | html %]</legend>
+            <ol>
+                <li>
+                    <label for="recheck_days">[% T.recheck_days | html %] :</label>
+                    <input type="number" min="0" name="recheck_days" id="recheck_days" value="[% conf.recheck_days | html %]" />
+                </li>
+                <li>
+                    <label for="retry_errors">[% T.retry_errors | html %] :</label>
+                    <input type="checkbox" name="retry_errors" id="retry_errors" value="1" [% IF conf.retry_errors %]checked="checked"[% END %] />
+                </li>
+            </ol>
+        </fieldset>
+
+        <fieldset class="rows">
+            <legend>[% T.keyword_section | html %]</legend>
+            <ol>
+                <li>
+                    <label for="keyword_search">[% T.keyword_search | html %] :</label>
+                    <input type="checkbox" name="keyword_search" id="keyword_search" value="1" [% IF conf.keyword_search %]checked="checked"[% END %] />
+                </li>
+                <li>
+                    <label for="keyword_weight">[% T.keyword_weight | html %] :</label>
+                    <input type="number" min="0" step="0.01" name="keyword_weight" id="keyword_weight" value="[% conf.keyword_weight | html %]" />
+                </li>
+            </ol>
+        </fieldset>
+
+        <fieldset class="rows">
+            <legend>[% T.display | html %]</legend>
+            <ol>
+                <li>
+                    <label for="opac_excerpts">[% T.opac_excerpts | html %] :</label>
+                    <input type="checkbox" name="opac_excerpts" id="opac_excerpts" value="1" [% IF conf.opac_excerpts %]checked="checked"[% END %] />
+                </li>
+                <li>
+                    <label for="intranet_excerpts">[% T.intranet_excerpts | html %] :</label>
+                    <input type="checkbox" name="intranet_excerpts" id="intranet_excerpts" value="1" [% IF conf.intranet_excerpts %]checked="checked"[% END %] />
+                </li>
+            </ol>
+        </fieldset>
+
+        <fieldset class="action">
+            <input type="submit" class="btn btn-primary" value="[% T.save | html %]" />
+        </fieldset>
+    </form>
+</div>
+
+[% INCLUDE 'intranet-bottom.inc' %]

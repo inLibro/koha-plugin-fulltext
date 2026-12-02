@@ -1,0 +1,210 @@
+[% USE raw %]
+[% USE Koha %]
+[% USE KohaDates %]
+[% PROCESS "${PLUGIN_DIR}/templates/i18n.inc" %]
+[% INCLUDE 'doc-head-open.inc' %]
+<title>[% T.title | html %] &rsaquo; [% T.tool | html %] &rsaquo; Koha</title>
+[% INCLUDE 'doc-head-close.inc' %]
+<style nonce="[% Koha.CSPNonce | $raw %]">
+    #fulltext-documents td.url {
+        max-width: 40em;
+        word-break: break-all;
+    }
+    #fulltext-documents td.error {
+        color: #a00;
+        max-width: 30em;
+    }
+    .fulltext-counts a {
+        margin-right: 1.5em;
+    }
+    .fulltext-counts a.current {
+        font-weight: bold;
+        text-decoration: underline;
+    }
+    .fulltext-actions form {
+        display: inline-block;
+        margin-right: 0.5em;
+    }
+</style>
+</head>
+<body id="plugin_fulltext_tool" class="plugin">
+[% INCLUDE 'header.inc' %]
+
+<nav id="breadcrumbs" aria-label="Breadcrumb" class="breadcrumbs">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/cgi-bin/koha/mainpage.pl">[% T.home | html %]</a></li>
+        <li class="breadcrumb-item"><a href="/cgi-bin/koha/plugins/plugins-home.pl">[% T.plugins | html %]</a></li>
+        <li class="breadcrumb-item"><a href="#" aria-current="page">[% T.title | html %]</a></li>
+    </ol>
+</nav>
+
+[% BLOCK hidden_plugin_fields %]
+    <input type="hidden" name="class" value="[% CLASS | html %]" />
+    <input type="hidden" name="method" value="tool" />
+[% END %]
+
+[% BLOCK status_label %]
+    [% SWITCH s %]
+    [% CASE 'pending' %]
+        <span class="badge text-bg-secondary">[% T.pending | html %]</span>
+    [% CASE 'ok' %]
+        <span class="badge text-bg-success">[% T.ok | html %]</span>
+    [% CASE 'empty' %]
+        <span class="badge text-bg-warning">[% T.empty | html %]</span>
+    [% CASE 'error' %]
+        <span class="badge text-bg-danger">[% T.error | html %]</span>
+    [% END %]
+[% END %]
+
+<div class="main container-fluid">
+    <h1>[% T.title | html %]</h1>
+
+    [% FOREACH m IN messages %]
+        <div class="alert [% IF m.type == 'alert' %]alert-warning[% ELSE %]alert-info[% END %]">
+            [% SWITCH m.code %]
+            [% CASE 'queued' %]
+                [% m.count | html %]
+                [% T.queued | html %]
+            [% CASE 'scanned' %]
+                [% m.count | html %]
+                [% T.scanned | html %]
+            [% CASE 'mapping_ok' %]
+                [% T.mapping_ok | html %]
+            [% CASE 'es_error' %]
+                [% T.es_error | html %]
+                [% m.detail | html %]
+            [% END %]
+        </div>
+    [% END %]
+    [% IF job_id %]
+        <div class="alert alert-info">
+            [% T.job_started | html %]
+            <a href="/cgi-bin/koha/admin/background_jobs.pl?op=view&amp;id=[% job_id | uri %]">#[% job_id | html %]</a>
+        </div>
+    [% END %]
+
+    [% PROCESS "${PLUGIN_DIR}/templates/status.inc" %]
+
+    <fieldset class="rows">
+        <legend>[% T.documents | html %]</legend>
+
+        <p class="fulltext-counts">
+            <a href="/cgi-bin/koha/plugins/run.pl?class=[% CLASS | uri %]&amp;method=tool" [% UNLESS filter %]class="current"[% END %]>[% T.all | html %] ([% counts.total | html %])</a>
+            [% FOREACH s IN [ 'pending', 'ok', 'empty', 'error' ] %]
+                <a href="/cgi-bin/koha/plugins/run.pl?class=[% CLASS | uri %]&amp;method=tool&amp;status=[% s | uri %]" [% IF filter == s %]class="current"[% END %]>[% T.$s | html %] ([% counts.$s | html %])</a>
+            [% END %]
+        </p>
+
+        <div class="fulltext-actions">
+            <form method="post">
+                [% INCLUDE 'csrf-token.inc' %]
+                [% PROCESS hidden_plugin_fields %]
+                <input type="hidden" name="op" value="cud-scan" />
+                <button type="submit" class="btn btn-default" title="[% T.scan_help | html %]">[% T.scan | html %]</button>
+            </form>
+            [% IF counts.error %]
+                <form method="post">
+                    [% INCLUDE 'csrf-token.inc' %]
+                    [% PROCESS hidden_plugin_fields %]
+                    <input type="hidden" name="op" value="cud-retry-errors" />
+                    <button type="submit" class="btn btn-default">[% T.retry_all_errors | html %]</button>
+                </form>
+            [% END %]
+            [% IF counts.total %]
+                <form method="post" onsubmit="return confirm('[% T.retry_all_confirm | html | replace("'", "\\'") %]');">
+                    [% INCLUDE 'csrf-token.inc' %]
+                    [% PROCESS hidden_plugin_fields %]
+                    <input type="hidden" name="op" value="cud-retry-all" />
+                    <button type="submit" class="btn btn-default">[% T.retry_all | html %]</button>
+                </form>
+            [% END %]
+            <p class="hint">[% T.scan_help | html %]</p>
+        </div>
+
+        [% IF documents.size %]
+            <form method="post">
+                [% INCLUDE 'csrf-token.inc' %]
+                [% PROCESS hidden_plugin_fields %]
+                <input type="hidden" name="op" value="cud-retry" />
+                <table id="fulltext-documents">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>[% T.url | html %]</th>
+                            <th>[% T.status | html %]</th>
+                            <th>[% T.type | html %]</th>
+                            <th>[% T.length | html %]</th>
+                            <th>[% T.biblios | html %]</th>
+                            <th>[% T.extracted_on | html %]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        [% FOREACH d IN documents %]
+                            <tr>
+                                <td><input type="checkbox" name="id" value="[% d.id | html %]" /></td>
+                                <td class="url">
+                                    <a href="[% d.url | url %]" target="_blank" rel="noopener">[% d.url | html %]</a>
+                                    [% IF d.upload_hash %]<span class="badge text-bg-info">[% T.upload | html %]</span>[% END %]
+                                </td>
+                                <td>
+                                    [% PROCESS status_label s = d.status %]
+                                    [% IF d.error %]<div class="error">[% d.error | html %]</div>[% END %]
+                                </td>
+                                <td>[% d.content_type | html %]</td>
+                                <td>[% d.text_length | html %]</td>
+                                <td>
+                                    [% IF d.biblionumber %]
+                                        <a href="/cgi-bin/koha/catalogue/detail.pl?biblionumber=[% d.biblionumber | uri %]">[% d.biblionumber | html %]</a>
+                                        [% IF d.biblios > 1 %](+[% d.biblios - 1 | html %])[% END %]
+                                    [% END %]
+                                </td>
+                                <td>[% IF d.extracted_on %][% d.extracted_on | $KohaDates with_hours => 1 %][% END %]</td>
+                            </tr>
+                        [% END %]
+                    </tbody>
+                </table>
+                <button type="submit" class="btn btn-default">[% T.retry_selected | html %]</button>
+            </form>
+
+            [% IF pages > 1 %]
+                <p>
+                    [% T.page | html %] :
+                    [% FOREACH p IN [ 1 .. pages ] %]
+                        [% IF p == page %]
+                            <strong>[% p | html %]</strong>
+                        [% ELSIF p <= 3 || p > pages - 3 || ( p >= page - 2 && p <= page + 2 ) %]
+                            <a href="/cgi-bin/koha/plugins/run.pl?class=[% CLASS | uri %]&amp;method=tool&amp;status=[% filter | uri %]&amp;page=[% p | uri %]">[% p | html %]</a>
+                        [% ELSIF p == 4 || p == pages - 3 %]
+                            …
+                        [% END %]
+                    [% END %]
+                </p>
+            [% END %]
+        [% ELSE %]
+            <p>[% T.none | html %]</p>
+        [% END %]
+    </fieldset>
+
+    [% IF jobs.size %]
+        <fieldset class="rows">
+            <legend>[% T.recent_jobs | html %]</legend>
+            <table>
+                <thead>
+                    <tr><th>[% T.job | html %]</th><th>[% T.status | html %]</th><th>[% T.started | html %]</th><th>[% T.finished | html %]</th></tr>
+                </thead>
+                <tbody>
+                    [% FOREACH job IN jobs %]
+                        <tr>
+                            <td><a href="/cgi-bin/koha/admin/background_jobs.pl?op=view&amp;id=[% job.id | uri %]">#[% job.id | html %]</a></td>
+                            <td>[% job.status | html %] ([% job.progress | html %] / [% job.size | html %])</td>
+                            <td>[% IF job.started_on %][% job.started_on | $KohaDates with_hours => 1 %][% END %]</td>
+                            <td>[% IF job.ended_on %][% job.ended_on | $KohaDates with_hours => 1 %][% END %]</td>
+                        </tr>
+                    [% END %]
+                </tbody>
+            </table>
+        </fieldset>
+    [% END %]
+</div>
+
+[% INCLUDE 'intranet-bottom.inc' %]
