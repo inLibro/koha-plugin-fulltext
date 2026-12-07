@@ -22,9 +22,10 @@ use FindBin;
 use lib "$FindBin::Bin/../..", "$FindBin::Bin/../lib";
 
 use Test::NoWarnings;
-use Test::More tests => 9;
+use Test::More tests => 10;
 use Test::MockModule;
 
+use CGI;
 use MARC::Field;
 
 use t::lib::Mocks;
@@ -277,6 +278,29 @@ subtest 'status without Elasticsearch' => sub {
     my $status = $plugin->status;
     is( $status->{search_engine}, 'Zebra', 'search engine' );
     ok( !exists $status->{mapping}, 'Elasticsearch not queried' );
+};
+
+subtest 'new does not read the request' => sub {
+    plan tests => 4;
+
+    # Koha instancie le plugin pour chaque hook : new ne doit pas lire le
+    # corps d'une requête POST destinée à la page ou à un autre plugin.
+    my $body = 'op=cud-autre&valeur=42';
+    local $ENV{REQUEST_METHOD} = 'POST';
+    local $ENV{CONTENT_TYPE}   = 'application/x-www-form-urlencoded';
+    local $ENV{CONTENT_LENGTH} = length $body;
+    open my $stdin, '<', \$body or die $!;
+    local *STDIN = $stdin;
+
+    my $instance = Koha::Plugin::FullTextTest->new( { enable_plugins => 1 } );
+    ok( !exists $instance->{cgi}, 'no CGI object created by new' );
+    is( tell(STDIN), 0, 'request body left unread' );
+
+    my $cgi = CGI->new;
+    is( $cgi->param('valeur'), 42, 'the page still gets its parameters' );
+
+    my $given = Koha::Plugin::FullTextTest->new( { enable_plugins => 1, cgi => $cgi } );
+    is( $given->cgi, $cgi, 'the CGI object given by Koha is used' );
 };
 
 END { Koha::Plugin::FullTextTest->cleanup if $plugin }

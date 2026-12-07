@@ -37,14 +37,14 @@ use Koha::Plugin::FullText::Elasticsearch;
 use Koha::Plugin::FullText::Extractor;
 use Koha::Plugin::FullText::KeywordSearch;
 
-our $VERSION  = '1.0.5';
+our $VERSION  = '1.0.6';
 our $metadata = {
     name        => 'Recherche plein texte',
     author      => 'Philippe Blouin - InLibro',
     description =>
         'Recherche plein texte Elasticsearch dans les ressources en ligne (856$u) et les fichiers téléversés, avec extraits dans les résultats.',
     date_authored   => '2026-11-24',
-    date_updated    => '2026-12-02',
+    date_updated    => '2026-12-07',
     minimum_version => '25.05.00',
     maximum_version => undef,
     version         => $VERSION,
@@ -80,9 +80,17 @@ sub new {
     my ( $class, $args ) = @_;
     $args->{metadata} = $metadata;
     $args->{metadata}->{class} = $class;
-    my $self = $class->SUPER::new($args);
-    $self->{cgi} = CGI->new();
-    return $self;
+    return $class->SUPER::new($args);
+}
+
+# Ne jamais créer l'objet CGI dans new : Koha instancie le plugin à chaque
+# appel de hook (opac_js, intranet_js, etc.), et CGI->new lit le corps des
+# requêtes POST, qui n'est alors plus disponible pour la page ou les autres
+# plugins. Koha fournit l'objet CGI de la requête (argument cgi) pour
+# configure et tool ; CGI->new ne sert qu'en dernier recours.
+sub cgi {
+    my ($self) = @_;
+    return $self->{cgi} //= CGI->new;
 }
 
 sub conf {
@@ -414,7 +422,7 @@ sub template_include_paths {
 
 sub configure {
     my ( $self, $args ) = @_;
-    my $cgi = $self->{cgi};
+    my $cgi = $self->cgi;
 
     my @messages;
     if ( ( $cgi->param('op') // '' ) eq 'cud-save' ) {
@@ -455,7 +463,7 @@ relance des extractions.
 
 sub tool {
     my ( $self, $args ) = @_;
-    my $cgi  = $self->{cgi};
+    my $cgi  = $self->cgi;
     my $docs = $self->documents;
     my $op   = $cgi->param('op') // '';
 
